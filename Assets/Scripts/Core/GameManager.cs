@@ -24,6 +24,10 @@ public class GameManager : MonoBehaviour
     public GameObject enemyDeathFx;   // 선택 (파티클 등)
     public GameObject playerHitFx;    // 선택
 
+    [Header("광고")]
+    [Tooltip("결과 화면의 '광고 보고 골드 2배' 버튼")]
+    public GameObject doubleButton;
+
     [Header("씬")]
     public string lobbySceneName = "Lobby";
 
@@ -51,6 +55,14 @@ public class GameManager : MonoBehaviour
         playing = true;
         if (player != null) player.OnDied += HandlePlayerDied;
         if (ui != null) ui.Init(player);
+
+        // 2배 버튼의 On Click 을 코드로 연결 (Inspector 의 On Click 은 비워 둘 것. 둘 다 있으면 두 번 불림)
+        if (doubleButton != null)
+        {
+            var btn = doubleButton.GetComponent<UnityEngine.UI.Button>();
+            if (btn != null) btn.onClick.AddListener(WatchAdForDouble);
+            doubleButton.SetActive(false);
+        }
     }
 
     void OnDestroy()
@@ -108,15 +120,50 @@ public class GameManager : MonoBehaviour
         yield return new WaitForSecondsRealtime(gameOverDelay);
         Time.timeScale = 0f;
         if (ui != null) ui.ShowResult(RunGold, Kills, RunTime, newRecord, GameData.Gold, runStage);
+
+        // [실습 8] 광고가 준비됐을 때만 2배 버튼 표시. 0골드면 2배 해도 0이라 숨김
+        if (doubleButton != null)
+        {
+            bool ready = RunGold > 0 && DummyAds.Instance != null && DummyAds.Instance.IsRewardedReady();
+            doubleButton.SetActive(ready);
+            // 버튼에 받을 금액을 직접 적어 무엇을 받는지 보이게 함 (2.4: 버튼 글자에 보상 내용)
+            var label = doubleButton.GetComponentInChildren<TMPro.TMP_Text>();
+            if (label != null) label.text = $"광고 보고 +{RunGold:N0} G 더 받기";
+            Debug.Log($"[광고] 2배 버튼 {(ready ? "표시" : "숨김")} (획득 {RunGold} G, 광고 준비 {(DummyAds.Instance != null && DummyAds.Instance.IsRewardedReady())})");
+        }
     }
 
-    public void ReturnToLobby()
+    // [실습 6] 보상형 광고: 결과 화면의 '광고 보고 골드 2배' 버튼의 On Click
+    public void WatchAdForDouble()
     {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(lobbySceneName);
+        DummyAds.Instance.ShowRewarded(OnRewardClosed);
     }
 
-    public void Restart()                                // 기존 Restart 를 이렇게 교체
+    void OnRewardClosed(bool earned)                     // 광고가 닫히면 DummyAds 가 부름
+    {
+        if (!earned) { Debug.Log("[광고] 중간에 닫음 → 보상 없음"); return; }   // 중간에 닫았으면 보상 없음 (버튼은 그대로)
+        if (AdStats.Instance != null) AdStats.Instance.Count("rewarded");   // [실습 14]
+
+        int bonus = RunGold;                             // 사망 때 이미 한 번 적립했으니 같은 만큼 한 번 더
+        RunGold *= 2;
+        int before = GameData.Gold;
+        bool newRecord = GameData.AddAdBonus(bonus, RunGold);   // 보유 골드 적립 + 최고 기록 다시 비교
+        if (GoldSaver.Instance != null) GoldSaver.Instance.Save(GameData.BestRunGold);   // 서버 저장도 다시
+        Debug.Log($"[광고] 보상 지급: 이번 판 {bonus} → {RunGold} G, 보유 골드 {before} → {GameData.Gold} G");
+
+        if (ui != null)
+        {
+            ui.SetGold(RunGold);
+            ui.ShowResult(RunGold, Kills, RunTime, newRecord, GameData.Gold, runStage, bonus);   // 결과 화면 다시 표시 (2배 표시)
+        }
+        SfxPlayer.Play(SfxType.Coin);
+        doubleButton.SetActive(false);                   // 한 판에 한 번만 (ShowResult 뒤에)
+    }
+
+    // 결과 화면의 '로비로' 버튼. 조건이 맞으면 전면 광고를 보여 준 뒤 로비(메인 메뉴)로 이동
+    public void ReturnToLobby() => Restart();
+
+    public void Restart()                                // 실습 4 의 빈도 제한 그대로. 닫히면 Reload (= 로비로)
     {
         playCount++;
         bool enoughPlays = playCount >= 2;                                       // 첫 판 뒤에는 띄우지 않음
@@ -124,16 +171,17 @@ public class GameManager : MonoBehaviour
         if (enoughPlays && enoughTime && DummyAds.Instance.IsInterstitialReady())
         {
             lastAdTime = Time.realtimeSinceStartup;
+            if (AdStats.Instance != null) AdStats.Instance.Count("interstitial");   // [실습 14]
             DummyAds.Instance.ShowInterstitial(Reload);
         }
         else Reload();
 
     }
 
-    void Reload()                                        // 기존 Restart 의 내용을 여기로
+    void Reload()                                        // 광고가 닫히거나 광고가 없으면 불림
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        SceneManager.LoadScene(lobbySceneName);          // 같은 판 다시 시작이 아니라 로비(메인 메뉴)로
     }
 
 }

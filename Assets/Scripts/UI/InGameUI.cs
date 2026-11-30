@@ -33,7 +33,7 @@ public class InGameUI : MonoBehaviour
         if (player != null) player.OnHeartsChanged += RefreshHearts;
 
         if (resultPanel != null) resultPanel.SetActive(false);
-        if (lobbyButton != null) lobbyButton.onClick.AddListener(() => GameManager.Instance.Restart()); //ReturnToLobby());
+        if (lobbyButton != null) lobbyButton.onClick.AddListener(() => GameManager.Instance.ReturnToLobby()); // 전면 광고(조건부) → 로비
 
         var stage = FishEvolutionTable.Get(GameData.Stage);
         if (stageText != null) stageText.text = $"Lv.{stage.Stage} {stage.Name}";
@@ -82,7 +82,8 @@ public class InGameUI : MonoBehaviour
         goldText.rectTransform.localScale = goldBaseScale * (1f + 0.3f * goldPunch);
     }
 
-    public void ShowResult(int runGold, int kills, float time, bool newRecord, int totalGold, int runStage)
+    /// <param name="adBonus">보상형 광고로 더 받은 골드 (0이면 광고 안 봄)</param>
+    public void ShowResult(int runGold, int kills, float time, bool newRecord, int totalGold, int runStage, int adBonus = 0)
     {
         if (resultPanel == null) return;
         resultPanel.SetActive(true);
@@ -95,11 +96,28 @@ public class InGameUI : MonoBehaviour
                 : $"물고기 Lv.{runStage}";
         }
 
-        if (resultGoldText != null) resultGoldText.text = $"획득 골드  +{runGold:N0} G";
+        if (resultGoldText != null)
+            resultGoldText.text = adBonus > 0
+                ? $"획득 골드  +{runGold:N0} G  <color=#FFD34D>(광고 2배!)</color>"
+                : $"획득 골드  +{runGold:N0} G";
+        if (adBonus > 0 && resultGoldText != null)
+            StartCoroutine(Punch(resultGoldText.rectTransform));   // 2배가 됐다는 걸 눈에 띄게
         if (resultKillText != null) resultKillText.text = $"처치  {kills:N0}";
         if (resultTimeText != null) resultTimeText.text = $"생존 시간  {FormatTime(time)}";
         if (resultTotalGoldText != null) resultTotalGoldText.text = $"보유 골드  {totalGold:N0} G";
         if (newRecordLabel != null) newRecordLabel.SetActive(newRecord);
+    }
+
+    // 결과창은 timeScale 0 이라 unscaled 시간으로 튀어 오르는 연출
+    System.Collections.IEnumerator Punch(RectTransform rt)
+    {
+        Vector3 baseScale = rt.localScale;
+        for (float t = 0f; t < 0.4f; t += Time.unscaledDeltaTime)
+        {
+            rt.localScale = baseScale * (1f + 0.35f * Mathf.Sin(t / 0.4f * Mathf.PI));
+            yield return null;
+        }
+        rt.localScale = baseScale;
     }
 
     static string FormatTime(float t)

@@ -120,6 +120,23 @@ public static class GameData
         return newRecord;
     }
 
+    /// <summary>
+    /// [11강 실습 6] 보상형 광고 "골드 2배" 정산. 사망 때 이미 runGold 를 한 번 적립했으므로
+    /// 같은 만큼(bonus)을 한 번 더 적립하고, 2배가 된 한 판 골드로 최고 기록을 다시 비교한다.
+    /// 강화 단계 초기화는 SubmitRun 에서 이미 끝났으므로 여기서는 하지 않음. 최고 기록 갱신 시 true
+    /// </summary>
+    public static bool AddAdBonus(int bonus, int doubledRunGold)
+    {
+        Load();
+        Gold += Mathf.Max(0, bonus);
+
+        bool newRecord = doubledRunGold > BestRunGold;
+        if (newRecord) BestRunGold = doubledRunGold;
+
+        Save();
+        return newRecord;
+    }
+
     public static void Save()
     {
         PlayerPrefs.SetInt(KeyGold, Gold);
