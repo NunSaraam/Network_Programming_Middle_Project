@@ -53,6 +53,9 @@ public class PlayerController : MonoBehaviour
     public bool IsDead { get; private set; }
     public bool CanShoot => !IsDead && (!IsDiving || canShootWhileDiving);
 
+    /// <summary>[기말] 값이 있으면 화면 대신 이 범위 안에서만 움직임 (서바이벌의 넓은 바다)</summary>
+    public static Rect? MoveBounds;
+
     public event Action OnHeartsChanged;
     public event Action OnDied;
 
@@ -174,8 +177,18 @@ public class PlayerController : MonoBehaviour
         if (IsDead) return;
 
         Vector2 target = rb.position + moveInput * moveSpeed * Time.fixedDeltaTime;
-        float minX = ScreenBounds.Left + screenPadding.x, maxX = ScreenBounds.Right - screenPadding.x;
-        float minY = ScreenBounds.Bottom + screenPadding.y, maxY = ScreenBounds.Top - screenPadding.y;
+        float minX, maxX, minY, maxY;
+        if (MoveBounds.HasValue)
+        {
+            Rect r = MoveBounds.Value;
+            minX = r.xMin + screenPadding.x; maxX = r.xMax - screenPadding.x;
+            minY = r.yMin + screenPadding.y; maxY = r.yMax - screenPadding.y;
+        }
+        else
+        {
+            minX = ScreenBounds.Left + screenPadding.x; maxX = ScreenBounds.Right - screenPadding.x;
+            minY = ScreenBounds.Bottom + screenPadding.y; maxY = ScreenBounds.Top - screenPadding.y;
+        }
         // 경계 계산이 잘못돼 범위가 뒤집히면 이동을 막지 않음 (카메라 설정 오류 대비)
         if (minX < maxX) target.x = Mathf.Clamp(target.x, minX, maxX);
         if (minY < maxY) target.y = Mathf.Clamp(target.y, minY, maxY);
@@ -262,6 +275,14 @@ public class PlayerController : MonoBehaviour
 
         if (Hearts <= 0) Die();
         return true;
+    }
+
+    /// <summary>[기말] 서바이벌 '회복 산호' 강화. 최대 하트를 넘지 않음</summary>
+    public void Heal(int amount)
+    {
+        if (IsDead) return;
+        Hearts = Mathf.Min(maxHearts, Hearts + amount);
+        OnHeartsChanged?.Invoke();
     }
 
     void Die()

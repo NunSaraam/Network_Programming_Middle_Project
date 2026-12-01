@@ -25,6 +25,11 @@ public class Coin : MonoBehaviour
     public Color silverColor = new Color(0.85f, 0.9f, 1f);
     public Color goldColor = new Color(1f, 0.85f, 0.2f);
 
+    /// <summary>[기말] 서바이벌 '자석 비늘' 강화 배율. SurvivalDirector 가 씬 시작 때 1로 초기화</summary>
+    public static float MagnetMul = 1f;
+    [Tooltip("서바이벌: 바닥에 머무는 시간(초). 경험치 보석처럼 떠 있음")]
+    public float survivalLifeTime = 45f;
+
     int value;
     Vector2 velocity;
     bool magnet;
@@ -48,7 +53,8 @@ public class Coin : MonoBehaviour
         if (sr != null) sr.color = color;
 
         velocity = new Vector2(Random.Range(-1.8f, 1.8f), Random.Range(2f, 4.5f));
-        life = lifeTime;
+        if (GameMode.Survival) velocity = Random.insideUnitCircle * 2.5f;   // 위아래 개념이 없으니 사방으로 살짝 튐
+        life = GameMode.Survival ? survivalLifeTime : lifeTime;
     }
 
     void Update()
@@ -61,7 +67,7 @@ public class Coin : MonoBehaviour
             Vector2 to = player.transform.position - transform.position;
             float dist = to.magnitude;
             if (dist <= collectRadius) { Collect(); return; }
-            if (dist <= magnetRadius) magnet = true;
+            if (dist <= magnetRadius * MagnetMul) magnet = true;
 
             if (magnet)
             {
@@ -76,14 +82,22 @@ public class Coin : MonoBehaviour
 
         if (!magnet)
         {
-            velocity.y = Mathf.Max(velocity.y - gravity * dt, -maxFallSpeed);
-            velocity.x = Mathf.MoveTowards(velocity.x, 0f, 2f * dt);
+            if (GameMode.Survival)
+                velocity = Vector2.MoveTowards(velocity, Vector2.zero, 6f * dt);   // 가라앉지 않고 그 자리에 멈춤
+            else
+            {
+                velocity.y = Mathf.Max(velocity.y - gravity * dt, -maxFallSpeed);
+                velocity.x = Mathf.MoveTowards(velocity.x, 0f, 2f * dt);
+            }
             life -= dt;
         }
 
         transform.position += (Vector3)(velocity * dt);
 
-        if (life <= 0f || transform.position.y < ScreenBounds.Bottom - 1f)
+        bool lost = GameMode.Survival
+            ? player != null && (player.transform.position - transform.position).sqrMagnitude > Enemy.SurvivalDespawnDistance * Enemy.SurvivalDespawnDistance
+            : transform.position.y < ScreenBounds.Bottom - 1f;
+        if (life <= 0f || lost)
             Destroy(gameObject);
     }
 

@@ -88,7 +88,13 @@ public class InGameUI : MonoBehaviour
         if (resultPanel == null) return;
         resultPanel.SetActive(true);
 
-        if (resultStageText != null)
+        if (resultStageText != null && GameMode.Survival)
+        {
+            // [기말] 서바이벌: 강화 단계는 유지되고, 생존 기록을 보여 줌
+            var sd = SurvivalDirector.Instance;
+            resultStageText.text = $"서바이벌 Lv.{(sd != null ? sd.Level : 1)}  ·  최고 생존 {FormatTime(GameData.BestSurvive)}";
+        }
+        else if (resultStageText != null)
         {
             int now = GameData.Stage; // 정산 후 단계 (초기화/체크포인트 반영)
             resultStageText.text = now < runStage
@@ -103,7 +109,10 @@ public class InGameUI : MonoBehaviour
         if (adBonus > 0 && resultGoldText != null)
             StartCoroutine(Punch(resultGoldText.rectTransform));   // 2배가 됐다는 걸 눈에 띄게
         if (resultKillText != null) resultKillText.text = $"처치  {kills:N0}";
-        if (resultTimeText != null) resultTimeText.text = $"생존 시간  {FormatTime(time)}";
+        if (resultTimeText != null)
+            resultTimeText.text = GameMode.Survival && time >= GameData.BestSurvive - 0.01f && time > 0f
+                ? $"생존 시간  {FormatTime(time)}  <color=#FFD34D>최고 기록!</color>"
+                : $"생존 시간  {FormatTime(time)}";
         if (resultTotalGoldText != null) resultTotalGoldText.text = $"보유 골드  {totalGold:N0} G";
         if (newRecordLabel != null) newRecordLabel.SetActive(newRecord);
     }

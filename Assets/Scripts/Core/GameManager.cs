@@ -48,6 +48,10 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         GameData.Load();
         runStage = GameData.Stage;
+
+        // [기말] 서바이벌로 들어왔으면 진행 담당을 붙임 (씬에 이미 있으면 그걸 사용)
+        if (GameMode.Survival && FindFirstObjectByType<SurvivalDirector>() == null)
+            gameObject.AddComponent<SurvivalDirector>();
     }
 
     void Start()
@@ -75,11 +79,13 @@ public class GameManager : MonoBehaviour
         if (playing) RunTime += Time.deltaTime;
     }
 
-    public void AddGold(int value)
+    /// <param name="giveXp">서바이벌에서 경험치도 줄지 (보물 상자 보상은 false)</param>
+    public void AddGold(int value, bool giveXp = true)
     {
         if (!playing) return;
         RunGold += value;
         if (ui != null) ui.SetGold(RunGold);
+        if (giveXp && SurvivalDirector.Instance != null) SurvivalDirector.Instance.AddXp(value);   // [기말] 골드 = 경험치
     }
 
     public void OnEnemyKilled() => Kills++;
@@ -104,11 +110,13 @@ public class GameManager : MonoBehaviour
         playing = false;
 
         // 사망 즉시 정산 (탭을 닫아도 골드가 보존되도록 먼저 저장). 강화 단계는 여기서 1단계로 초기화됨
-        bool newRecord = GameData.SubmitRun(RunGold);
+        // [기말] 서바이벌은 오래 버티는 모드라 강화 단계를 초기화하지 않고, 생존 시간 기록을 따로 남김
+        bool newRecord = GameData.SubmitRun(RunGold, resetStage: !GameMode.Survival);
+        if (GameMode.Survival) newRecord |= GameData.SubmitSurvival(RunTime);
 
-        // [실습 7] 서버에 한 판 최고 골드 저장. 로그인 전이거나 씬에 GoldSaver 가 없으면 건너뜀.
-        // 매 판 보내되, 서버 기록보다 많을 때만 실제로 덮어씀 (GoldSaver 안에서 비교)
-        if (GoldSaver.Instance != null) GoldSaver.Instance.Save(GameData.BestRunGold);
+        // [실습 7] 서버에 한 판 최고 골드 (+ 서바이벌 최고 생존 시간) 저장. 로그인 전이거나 씬에 GoldSaver 가 없으면 건너뜀.
+        // 매 판 보내되, 서버 기록보다 좋을 때만 실제로 덮어씀 (GoldSaver 안에서 비교)
+        if (GoldSaver.Instance != null) GoldSaver.Instance.Save(GameData.BestRunGold, GameData.BestSurvive);
 
         SfxPlayer.Play(SfxType.GameOver);
         StartCoroutine(GameOverRoutine(newRecord));
@@ -148,7 +156,7 @@ public class GameManager : MonoBehaviour
         RunGold *= 2;
         int before = GameData.Gold;
         bool newRecord = GameData.AddAdBonus(bonus, RunGold);   // 보유 골드 적립 + 최고 기록 다시 비교
-        if (GoldSaver.Instance != null) GoldSaver.Instance.Save(GameData.BestRunGold);   // 서버 저장도 다시
+        if (GoldSaver.Instance != null) GoldSaver.Instance.Save(GameData.BestRunGold, GameData.BestSurvive);   // 서버 저장도 다시
         Debug.Log($"[광고] 보상 지급: 이번 판 {bonus} → {RunGold} G, 보유 골드 {before} → {GameData.Gold} G");
 
         if (ui != null)

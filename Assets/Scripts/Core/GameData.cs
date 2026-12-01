@@ -21,6 +21,7 @@ public static class GameData
     const string KeyFail      = "FE_FailStacks";
     const string KeyBest      = "FE_BestRunGold";
     const string KeyBestStage = "FE_BestStage";
+    const string KeyBestSurvive = "FE_BestSurvive";
 
     static bool loaded;
 
@@ -29,6 +30,7 @@ public static class GameData
     public static int FailStacks { get; private set; }     // 현재 단계에서 연속 실패 횟수
     public static int BestRunGold { get; private set; }    // 한 판 최고 획득 골드
     public static int BestStage { get; private set; }      // 지금까지 도달한 최고 단계
+    public static float BestSurvive { get; private set; }  // [기말] 서바이벌 최고 생존 시간 (초)
 
     public static bool IsMaxStage => Stage >= FishEvolutionTable.MaxStage;
     public static int NextEnhanceCost => FishEvolutionTable.GetEnhanceCost(Stage);
@@ -59,6 +61,17 @@ public static class GameData
         FailStacks = Mathf.Max(0, PlayerPrefs.GetInt(KeyFail, 0));
         BestRunGold = PlayerPrefs.GetInt(KeyBest, 0);
         BestStage = Mathf.Max(Stage, PlayerPrefs.GetInt(KeyBestStage, 1));
+        BestSurvive = PlayerPrefs.GetFloat(KeyBestSurvive, 0f);
+    }
+
+    /// <summary>[기말] 서바이벌 생존 시간 기록. 최고 기록 갱신 시 true</summary>
+    public static bool SubmitSurvival(float seconds)
+    {
+        Load();
+        if (seconds <= BestSurvive) return false;
+        BestSurvive = seconds;
+        Save();
+        return true;
     }
 
     public static void AddGold(int amount)
@@ -102,7 +115,8 @@ public static class GameData
     /// 한 판 결과 정산 (사망 시 호출): 획득 골드 적립 → 최고 기록 갱신 → 강화 단계 초기화.
     /// 최고 골드 기록 갱신 시 true
     /// </summary>
-    public static bool SubmitRun(int runGold)
+    /// <param name="resetStage">false 면 강화 단계를 유지 (서바이벌 모드)</param>
+    public static bool SubmitRun(int runGold, bool resetStage = true)
     {
         Load();
         Gold += Mathf.Max(0, runGold);
@@ -110,7 +124,7 @@ public static class GameData
         bool newRecord = runGold > BestRunGold;
         if (newRecord) BestRunGold = runGold;
 
-        if (ResetStageOnDeath)
+        if (resetStage && ResetStageOnDeath)
         {
             Stage = KeepCheckpointOnDeath ? FishEvolutionTable.GetCheckpoint(Stage) : 1;
             FailStacks = 0;
@@ -144,6 +158,7 @@ public static class GameData
         PlayerPrefs.SetInt(KeyFail, FailStacks);
         PlayerPrefs.SetInt(KeyBest, BestRunGold);
         PlayerPrefs.SetInt(KeyBestStage, BestStage);
+        PlayerPrefs.SetFloat(KeyBestSurvive, BestSurvive);
         PlayerPrefs.Save();
     }
 
@@ -156,6 +171,7 @@ public static class GameData
         PlayerPrefs.DeleteKey(KeyFail);
         PlayerPrefs.DeleteKey(KeyBest);
         PlayerPrefs.DeleteKey(KeyBestStage);
+        PlayerPrefs.DeleteKey(KeyBestSurvive);
         loaded = false;
         Load();
     }

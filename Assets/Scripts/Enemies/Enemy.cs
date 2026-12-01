@@ -38,6 +38,15 @@ public abstract class Enemy : MonoBehaviour
     float flashTimer;
 
     public bool IsElite { get; private set; }
+    public bool IsDead => isDead;
+
+    /// <summary>[기말] 살아 있는 적 목록 (자동 조준, 서바이벌 마릿수 제한에 사용)</summary>
+    public static readonly System.Collections.Generic.List<Enemy> All = new System.Collections.Generic.List<Enemy>();
+    void OnEnable() => All.Add(this);
+    void OnDisable() => All.Remove(this);
+
+    /// <summary>서바이벌에서 플레이어에게서 이 거리보다 멀어지면 정리</summary>
+    public const float SurvivalDespawnDistance = 26f;
 
     protected PlayerController Player => PlayerController.Instance;
     /// <summary>시간이 지날수록 적탄도 조금씩 빨라짐 (최대 1.6배)</summary>
@@ -94,6 +103,8 @@ public abstract class Enemy : MonoBehaviour
     protected virtual bool IsGone()
     {
         Vector3 p = transform.position;
+        if (GameMode.Survival)   // 넓은 맵: 화면 밖이 아니라 플레이어와의 거리로 판단
+            return Player != null && (p - Player.transform.position).sqrMagnitude > SurvivalDespawnDistance * SurvivalDespawnDistance;
         return p.y < ScreenBounds.Bottom - 1.5f ||
                p.x < ScreenBounds.Left - 2.5f ||
                p.x > ScreenBounds.Right + 2.5f;

@@ -38,8 +38,30 @@ public class EnemyFanShooter : Enemy
         anchorX = minX < maxX ? Mathf.Clamp(transform.position.x, minX, maxX) : 0f;
     }
 
+    [Header("서바이벌: 천천히 다가오며 플레이어 쪽으로 부채꼴")]
+    public float survivalDistance = 5.5f;
+    float survivalTimer = 1f;
+
+    void SurvivalMove(float dt)
+    {
+        if (Player == null || Player.IsDead) return;
+        Vector2 to = Player.transform.position - transform.position;
+        float dist = to.magnitude;
+        if (dist > survivalDistance && dist > 0.01f)
+            transform.position += (Vector3)(to / dist * enterSpeed * 0.5f * dt);
+
+        survivalTimer -= dt;
+        if (survivalTimer <= 0f)
+        {
+            FireFan(Vector2.SignedAngle(Vector2.up, to));
+            survivalTimer = fireInterval * 1.3f;
+        }
+    }
+
     protected override void Move(float dt)
     {
+        if (GameMode.Survival) { SurvivalMove(dt); return; }
+
         Vector3 p = transform.position;
 
         switch (state)
@@ -74,7 +96,8 @@ public class EnemyFanShooter : Enemy
         transform.position = p;
     }
 
-    void FireFan()
+    /// <param name="centerAngle">부채꼴 가운데 방향 (0 = 위, 180 = 아래)</param>
+    void FireFan(float centerAngle = 180f)
     {
         if (bulletPrefab == null) return;
 
@@ -85,7 +108,7 @@ public class EnemyFanShooter : Enemy
 
         for (int i = 0; i < count; i++)
         {
-            float angle = 180f - fanAngle * 0.5f + step * i + offset; // 180도 = 아래
+            float angle = centerAngle - fanAngle * 0.5f + step * i + offset; // 180도 = 아래
             Vector2 dir = Quaternion.Euler(0f, 0f, angle) * Vector2.up;
             var b = Instantiate(bulletPrefab, transform.position, Quaternion.identity);
             b.Init(dir, bulletSpeed * BulletSpeedMul);

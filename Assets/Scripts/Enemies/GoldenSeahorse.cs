@@ -50,7 +50,9 @@ public class GoldenSeahorse : Enemy
 
     void Start()
     {
-        side = transform.position.x < 0f ? 1f : -1f; // 왼쪽에서 나오면 오른쪽으로
+        // 왼쪽에서 나오면 오른쪽으로. 서바이벌은 카메라가 움직이므로 화면 가운데를 기준으로
+        float centerX = (ScreenBounds.Left + ScreenBounds.Right) * 0.5f;
+        side = transform.position.x < centerX ? 1f : -1f;
         baseY = transform.position.y;
         targetX = Mathf.Lerp(ScreenBounds.Left, ScreenBounds.Right, Random.Range(0.35f, 0.65f));
         wanderTimer = wanderTime;

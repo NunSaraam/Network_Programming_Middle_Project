@@ -23,7 +23,10 @@ public class LobbyManager : MonoBehaviour
     public TMP_Text hintText;      // 안내 메시지
 
     [Header("버튼")]
+    [Tooltip("스테이지 모드 (중간 프로젝트의 세로 슈팅)")]
     public Button startButton;
+    [Tooltip("[기말] 서바이벌 모드 버튼")]
+    public Button survivalButton;
 
     [Header("연출")]
     public GameObject evolveFxPrefab;   // 선택: UI용 이펙트 프리팹 (Canvas 하위에 생성)
@@ -56,6 +59,7 @@ public class LobbyManager : MonoBehaviour
         fishBaseScale = fishRect.localScale;
 
         if (startButton != null) startButton.onClick.AddListener(StartGame);
+        if (survivalButton != null) survivalButton.onClick.AddListener(StartSurvival);
         Refresh();
     }
 
@@ -147,6 +151,14 @@ public class LobbyManager : MonoBehaviour
 
     public void StartGame()
     {
+        GameMode.Current = GameModeType.Stage;
+        SceneManager.LoadScene(gameSceneName);
+    }
+
+    /// <summary>[기말] 서바이벌: 같은 Game 씬을 쓰고, 모드 값만 바꿔서 들어감</summary>
+    public void StartSurvival()
+    {
+        GameMode.Current = GameModeType.Survival;
         SceneManager.LoadScene(gameSceneName);
     }
 
@@ -171,7 +183,11 @@ public class LobbyManager : MonoBehaviour
             statText.text = $"공격력 {s.Damage:0}   공속 {1f / s.FireInterval:0.0}/s\n" +
                             $"패턴 {FishEvolutionTable.PatternName(s.Pattern)} x{s.Count}{keep}";
         }
-        if (bestText != null)  bestText.text = $"최고 Lv.{GameData.BestStage}  ·  {GameData.BestRunGold:N0} G";
+        if (bestText != null)
+        {
+            int sec = Mathf.FloorToInt(GameData.BestSurvive);
+            bestText.text = $"최고 Lv.{GameData.BestStage}  ·  {GameData.BestRunGold:N0} G  ·  생존 {sec / 60:00}:{sec % 60:00}";
+        }
 
         bool affordable = false;
         if (costText != null)
